@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CHARGE — EV Charging Network Simulator</title>
+<style>
+:root {
+  --navy:      #15325F;
+  --navysoft:  #1a3d6e;
+  --navydark:  #0d1f3c;
+  --orange:    #E07B00;
+  --orangesoft:#f59e2a;
+  --tred:      #C1272D;
+  --green:     #0F7A6E;
+  --greentxt:  #2ecc8e;
+  --grey:      #55606E;
+  --white:     #f0f4ff;
+  --card:      #111c2e;
+  --border:    #1e3356;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--navydark);
+  color: var(--white);
+  font-family: 'Inter', system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+/* ── HERO ── */
+header {
+  background: linear-gradient(135deg, var(--navydark) 0%, var(--navy) 100%);
+  border-bottom: 2px solid var(--orange);
+  padding: 28px 40px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.logo-area h1 {
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: var(--white);
+}
+.logo-area h1 span { color: var(--orange); }
+.logo-area p {
+  font-size: 0.85rem;
+  color: #8ba3c4;
+  margin-top: 4px;
+}
+.badge {
+  background: var(--orange);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.conn-status {
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8ba3c4;
+}
+.dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--grey);
+  transition: background 0.3s;
+}
+.dot.live { background: var(--greentxt); box-shadow: 0 0 6px var(--greentxt); }
+
+/* ── LAYOUT ── */
+.app {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  grid-template-rows: auto auto;
+  gap: 16px;
+  padding: 20px 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* ── CARDS ── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+}
+.card h2 {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin-bottom: 14px;
+}
+
+/* ── NETWORK CANVAS ── */
+#net-canvas {
+  width: 100%;
+  height: 320px;
+  border-radius: 8px;
+  background: #0a1525;
+  display: block;
+}
+
+/* ── CONTROLS ── */
+.controls {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.stat {
+  background: #0d1f3c;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: center;
+}
+.stat .val {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--orange);
+  line-height: 1;
+}
+.stat .lbl {
+  font-size: 0.68rem;
+  color: #8ba3c4;
+  margin-top: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* slider */
+.ctrl-group { margin-bottom: 10px; }
+.ctrl-group label {
+  font-size: 0.75rem;
+  color: #8ba3c4;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.ctrl-group label span { color: var(--orange); font-weight: 700; }
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--orange);
+  cursor: pointer;
+}
+
+/* buttons */
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+button {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.1s;
+}
+button:active { transform: scale(0.97); }
+.btn-primary { background: var(--orange); color: #fff; }
+.btn-danger  { background: var(--tred);   color: #fff; }
+.btn-ghost   { background: var(--border); color: var(--white); }
+.btn-green   { background: var(--green);  color: #fff; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* router toggle */
+.toggle-row { display: flex; gap: 0; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); }
+.toggle-btn {
+  flex: 1;
+  padding: 8px;
+  background: transparent;
+  color: #8ba3c4;
+  border: none;
+  border-radius: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.toggle-btn.active { background: var(--navy); color: var(--orange); }
+
+/* station bars */
+.station-bars { display: flex; flex-direction: column; gap: 6px; }
+.sbar-row { display: flex; align-items: center; gap: 8px; font-size: 0.74rem; }
+.sbar-label { width: 20px; color: #8ba3c4; text-align: right; flex-shrink: 0; }
+.sbar-track { flex: 1; height: 10px; background: #0d1f3c; border-radius: 5px; overflow: hidden; }
+.sbar-fill  { height: 100%; border-radius: 5px; transition: width 0.2s; }
+.sbar-val   { width: 54px; text-align: right; color: var(--white); font-size: 0.72rem; flex-shrink: 0; }
+
+/* ── CHARTS ── */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 4px;
+}
+canvas.chart { width: 100%; height: 160px; display: block; }
+
+/* fault banner */
+#fault-banner {
+  display: none;
+  background: linear-gradient(90deg, var(--tred), #8b0000);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.5px;
+  padding: 8px 16px;
+  border-radius: 7px;
+  text-align: center;
+  animation: pulse 1s infinite alternate;
+}
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.7; } }
+#fault-banner.show { display: block; }
+
+/* time bar */
+.timebar-wrap { margin-top: 10px; }
+.timebar-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.timebar-fill  { height: 100%; background: var(--orange); border-radius: 2px; transition: width 0.1s; }
+.timebar-label { display: flex; justify-content: space-between; font-size: 0.68rem; color: #8ba3c4; margin-top: 4px; }
+
+/* footer */
+footer {
+  text-align: center;
+  padding: 24px;
+  font-size: 0.75rem;
+  color: #4a5568;
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+}
+footer a { color: var(--orange); text-decoration: none; }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .controls { grid-column: 1; grid-row: auto; }
+  .charts-row { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <h1><span>CHARGE</span> — EV Network Simulator</h1>
+    <p>Chaos-Hardened Adaptive Routing via Game Equilibrium &nbsp;·&nbsp; MIT Manipal, 2026</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <span class="badge">Live Demo</span>
+    <div class="conn-status"><div class="dot" id="dot"></div><span id="conn-lbl">Connecting…</span></div>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- LEFT COLUMN -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+
+    <!-- network scene -->
+    <div class="card">
+      <h2>⚡ Network — 6-Bus Ring</h2>
+      <canvas id="net-canvas"></canvas>
+      <div class="timebar-wrap">
+        <div class="timebar-track"><div class="timebar-fill" id="tbar" style="width:0%"></div></div>
+        <div class="timebar-label"><span id="t-now">t = 0 s</span><span>t = 700 s</span></div>
+      </div>
+    </div>
+
+    <!-- fault banner -->
+    <div id="fault-banner">⚡ LINE FAULT — Line 1–6 open &nbsp;|&nbsp; Resistance ×3.5 &nbsp;|&nbsp; Router re-routing…</div>
+
+    <!-- charts -->
+    <div class="charts-row">
+      <div class="card">
+        <h2>Load Imbalance ΔL (W)</h2>
+        <canvas class="chart" id="chart-dL"></canvas>
+      </div>
+      <div class="card">
+        <h2>Line Loss Σ I²R (W)</h2>
+        <canvas class="chart" id="chart-loss"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT COLUMN — CONTROLS -->
+  <div class="controls">
+
+    <!-- live stats -->
+    <div class="card">
+      <h2>Live Metrics</h2>
+      <div class="stat-row">
+        <div class="stat"><div class="val" id="s-dL">—</div><div class="lbl">ΔL (W)</div></div>
+        <div class="stat"><div class="val" id="s-loss">—</div><div class="lbl">Loss (W)</div></div>
+        <div class="stat"><div class="val" id="s-total">—</div><div class="lbl">Total (kW)</div></div>
+        <div class="stat"><div class="val" id="s-nash">—</div><div class="lbl">Nash Err</div></div>
+      </div>
+    </div>
+
+    <!-- station loads -->
+    <div class="card">
+      <h2>Station Loads</h2>
+      <div class="station-bars" id="sbars"></div>
+    </div>
+
+    <!-- kappa -->
+    <div class="card">
+      <h2>Balancing Gain κ</h2>
+      <div class="ctrl-group">
+        <label>κ = <span id="kappa-val">2</span> <span style="color:#8ba3c4;font-weight:400">(stability limit: 19.15)</span></label>
+        <input type="range" id="kappa-slider" min="0" max="18" step="0.5" value="2">
+      </div>
+      <p style="font-size:0.70rem;color:#8ba3c4;line-height:1.5">
+        Low κ → less balanced, more loss saving.<br>
+        High κ → more balanced, less loss saving.
+      </p>
+    </div>
+
+    <!-- router -->
+    <div class="card">
+      <h2>Router</h2>
+      <div class="toggle-row">
+        <button class="toggle-btn" id="btn-simple" onclick="setRouter('simple')">Simple</button>
+        <button class="toggle-btn active" id="btn-dijkstra" onclick="setRouter('dijkstra')">Dijkstra</button>
+      </div>
+      <p style="font-size:0.70rem;color:#8ba3c4;margin-top:8px;line-height:1.5">
+        Dijkstra routes power by path resistance.<br>
+        Simple splits proportionally.
+      </p>
+    </div>
+
+    <!-- actions -->
+    <div class="card">
+      <h2>Controls</h2>
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="btn-primary" onclick="simReset()">↺ Reset</button>
+        <button class="btn-ghost"   id="btn-pause" onclick="togglePause()">⏸ Pause</button>
+        <button class="btn-green"   onclick="setSpeed(1)" id="sp1">1×</button>
+        <button class="btn-ghost"   onclick="setSpeed(5)" id="sp5">5×</button>
+      </div>
+      <button class="btn-danger" style="width:100%" onclick="injectFault()">
+        💥 Inject Fault Now
+      </button>
+      <p style="font-size:0.70rem;color:#8ba3c4;margin-top:8px">
+        Fault normally triggers at t = 400 s.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<footer>
+  Built by <strong>Aniket Biswas</strong> (Reg. 230932146) &nbsp;·&nbsp;
+  B.Tech Electronics &amp; Instrumentation, MIT Manipal &nbsp;·&nbsp;
+  Guide: Dr. Chinmay Rajhans &nbsp;·&nbsp;
+  <a href="https://github.com" target="_blank">GitHub</a>
+</footer>
+
+<script>
+// ── WebSocket ──────────────────────────────────────────────────────────────
+const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+let ws, paused = false, currentRouter = 'dijkstra';
+
+function connect() {
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws.onopen  = () => { setConn(true); };
+  ws.onclose = () => { setConn(false); setTimeout(connect, 2000); };
+  ws.onerror = () => ws.close();
+  ws.onmessage = e => onState(JSON.parse(e.data));
+}
+function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+function setConn(live) {
+  document.getElementById('dot').className = 'dot' + (live ? ' live' : '');
+  document.getElementById('conn-lbl').textContent = live ? 'Live' : 'Reconnecting…';
+}
+
+// ── State handler ──────────────────────────────────────────────────────────
+const dLHist   = [], lossHist = [], MAX_HIST = 700;
+
+function onState(s) {
+  updateStats(s);
+  updateBars(s.loads);
+  updateTimebar(s.t);
+  updateFaultBanner(s.faulted);
+  updateNetwork(s);
+
+  dLHist.push(s.dL);   if (dLHist.length   > MAX_HIST) dLHist.shift();
+  lossHist.push(s.loss); if (lossHist.length > MAX_HIST) lossHist.shift();
+  drawChart('chart-dL',   dLHist,   '#E07B00', 0, 5000);
+  drawChart('chart-loss', lossHist, '#C1272D', 0, 4000);
+}
+
+// ── Stats ──────────────────────────────────────────────────────────────────
+function updateStats(s) {
+  document.getElementById('s-dL').textContent    = Math.round(s.dL);
+  document.getElementById('s-loss').textContent  = Math.round(s.loss);
+  document.getElementById('s-total').textContent = (s.total_load/1000).toFixed(1);
+  document.getElementById('s-nash').textContent  = s.nash_err.toFixed(1);
+}
+
+// ── Station bars ───────────────────────────────────────────────────────────
+const STATION_COLORS = ['#C62828','#EF8F00','#1F4E9C','#0F7A6E','#15325F'];
+function buildBars() {
+  const c = document.getElementById('sbars');
+  c.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    c.innerHTML += `
+      <div class="sbar-row">
+        <div class="sbar-label">S${i+1}</div>
+        <div class="sbar-track">
+          <div class="sbar-fill" id="sf${i}" style="width:0%;background:${STATION_COLORS[i]}"></div>
+        </div>
+        <div class="sbar-val" id="sv${i}">—</div>
+      </div>`;
+  }
+}
+function updateBars(loads) {
+  const mx = 15000;
+  loads.forEach((l, i) => {
+    const pct = Math.min(100, l / mx * 100);
+    document.getElementById('sf'+i).style.width = pct + '%';
+    document.getElementById('sv'+i).textContent = (l/1000).toFixed(1) + ' kW';
+  });
+}
+
+// ── Time bar ───────────────────────────────────────────────────────────────
+function updateTimebar(t) {
+  document.getElementById('tbar').style.width = Math.min(100, t/700*100) + '%';
+  document.getElementById('t-now').textContent = `t = ${Math.round(t)} s`;
+}
+
+// ── Fault banner ───────────────────────────────────────────────────────────
+function updateFaultBanner(f) {
+  document.getElementById('fault-banner').className = 'fault-banner' + (f ? ' show' : '');
+  document.getElementById('fault-banner').style.display = f ? 'block' : 'none';
+}
+
+// ── Network canvas ─────────────────────────────────────────────────────────
+const NC = document.getElementById('net-canvas');
+const NCX = NC.getContext('2d');
+
+// Bus positions (normalised 0-1, then scaled)
+const BUS_POS = [
+  [0.50, 0.12],  // bus 0 — S1 — top
+  [0.82, 0.32],  // bus 1 — S2 — right-top
+  [0.82, 0.68],  // bus 2 — S3 — right-bottom
+  [0.50, 0.88],  // bus 3 — S4 — bottom
+  [0.18, 0.68],  // bus 4 — S5 — left-bottom
+  [0.18, 0.32],  // bus 5 — transformer — left-top
+];
+const EDGES_NORMAL = [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[2,5]];
+const FAULT_EDGE   = [5,0];
+const IMPEDANCES   = ['0.05Ω','0.90Ω','0.15Ω','0.20Ω','0.10Ω','0.15Ω','0.25Ω'];
+
+function bp(idx) {
+  const W = NC.width, H = NC.height;
+  return [BUS_POS[idx][0]*W, BUS_POS[idx][1]*H];
+}
+
+function resizeNC() {
+  NC.width  = NC.clientWidth;
+  NC.height = NC.clientHeight || 320;
+}
+
+function updateNetwork(s) {
+  resizeNC();
+  const ctx = NCX;
+  const W = NC.width, H = NC.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const loads = s.loads;
+  const maxL = 15000;
+
+  // draw edges
+  EDGES_NORMAL.forEach(([a, b], ei) => {
+    const isFault = s.faulted && a === FAULT_EDGE[0] && b === FAULT_EDGE[1];
+    const [x1,y1] = bp(a), [x2,y2] = bp(b);
+    const lw = isFault ? 1.5 : 3;
+
+    // loss heat colour on edges connected to stations
+    let edgeCol = '#1e3356';
+    if (!isFault) {
+      // lighten edges near high-load stations
+      edgeCol = '#1e4a7a';
+    }
+    if (isFault) edgeCol = '#C1272D';
+
+    ctx.save();
+    if (isFault) {
+      ctx.setLineDash([6, 5]);
+      ctx.globalAlpha = 0.5;
+    }
+    ctx.strokeStyle = edgeCol;
+    ctx.lineWidth   = lw;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // impedance label
+    if (!isFault) {
+      const mx = (x1+x2)/2, my = (y1+y2)/2;
+      ctx.font = `${Math.max(9, W*0.018)}px Inter,sans-serif`;
+      ctx.fillStyle = '#4a6080';
+      ctx.textAlign = 'center';
+      ctx.fillText(IMPEDANCES[ei], mx, my - 5);
+    }
+    ctx.restore();
+  });
+
+  // transformer node (bus 5)
+  {
+    const [tx, ty] = bp(5);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(tx, ty, W*0.045, 0, Math.PI*2);
+    ctx.fillStyle = '#15325F';
+    ctx.strokeStyle = '#E07B00';
+    ctx.lineWidth = 2.5;
+    ctx.fill(); ctx.stroke();
+    ctx.font = `bold ${Math.max(10,W*0.022)}px Inter,sans-serif`;
+    ctx.fillStyle = '#E07B00';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('T', tx, ty - 4);
+    ctx.font = `${Math.max(8,W*0.016)}px Inter,sans-serif`;
+    ctx.fillStyle = '#8ba3c4';
+    ctx.fillText('50 kW', tx, ty + 10);
+    ctx.restore();
+  }
+
+  // station nodes (buses 0-4)
+  const SC = ['#C62828','#EF8F00','#1F4E9C','#0F7A6E','#8b5cf6'];
+  for (let i = 0; i < 5; i++) {
+    const [x, y] = bp(i);
+    const load = loads[i];
+    const frac = Math.min(1, load / maxL);
+    const r = W * 0.042;
+
+    // load ring
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, -Math.PI/2, -Math.PI/2 + frac * 2*Math.PI);
+    ctx.strokeStyle = SC[i];
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // base circle
+    ctx.beginPath();
+    ctx.arc(x, y, r - 2, 0, Math.PI*2);
+    ctx.fillStyle = '#111c2e';
+    ctx.strokeStyle = SC[i];
+    ctx.lineWidth = 1.5;
+    ctx.fill(); ctx.stroke();
+
+    // label
+    ctx.font = `bold ${Math.max(10,W*0.022)}px Inter,sans-serif`;
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`S${i+1}`, x, y - 4);
+    ctx.font = `${Math.max(8,W*0.016)}px Inter,sans-serif`;
+    ctx.fillStyle = '#8ba3c4';
+    ctx.fillText((load/1000).toFixed(1)+'kW', x, y + 9);
+    ctx.restore();
+  }
+
+  // fault label
+  if (s.faulted) {
+    const [x1,y1] = bp(5), [x2,y2] = bp(0);
+    const mx = (x1+x2)/2, my = (y1+y2)/2;
+    ctx.save();
+    ctx.font = `bold ${Math.max(9,W*0.018)}px Inter,sans-serif`;
+    ctx.fillStyle = '#C1272D';
+    ctx.textAlign = 'center';
+    ctx.fillText('OPEN', mx + 18, my);
+    ctx.restore();
+  }
+}
+
+// ── Chart renderer ─────────────────────────────────────────────────────────
+function drawChart(id, data, color, ymin, ymax) {
+  const c = document.getElementById(id);
+  if (!c) return;
+  c.width  = c.clientWidth  || 400;
+  c.height = c.clientHeight || 160;
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  const pad = {t:10, r:10, b:28, l:52};
+
+  ctx.clearRect(0, 0, W, H);
+
+  // grid
+  ctx.strokeStyle = '#1e3356';
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const y = pad.t + (H - pad.t - pad.b) * g / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    const val = ymax - (ymax - ymin) * g / 4;
+    ctx.font = '10px Inter,sans-serif';
+    ctx.fillStyle = '#4a6080';
+    ctx.textAlign = 'right';
+    ctx.fillText(val >= 1000 ? (val/1000).toFixed(1)+'k' : val, pad.l - 4, y + 3);
+  }
+
+  if (data.length < 2) return;
+
+  // line
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = pad.l + (W - pad.l - pad.r) * i / (MAX_HIST - 1);
+    const y = pad.t + (H - pad.t - pad.b) * (1 - (v - ymin) / (ymax - ymin));
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // x axis labels
+  ctx.font = '10px Inter,sans-serif';
+  ctx.fillStyle = '#4a6080';
+  ctx.textAlign = 'center';
+  ctx.fillText('0 s', pad.l, H - 6);
+  ctx.fillText('700 s', W - pad.r, H - 6);
+}
+
+// ── Controls ───────────────────────────────────────────────────────────────
+document.getElementById('kappa-slider').addEventListener('input', e => {
+  const v = parseFloat(e.target.value);
+  document.getElementById('kappa-val').textContent = v;
+  send({ action: 'set_kappa', value: v });
+});
+
+function setRouter(r) {
+  currentRouter = r;
+  document.getElementById('btn-simple').className   = 'toggle-btn' + (r==='simple'   ? ' active' : '');
+  document.getElementById('btn-dijkstra').className = 'toggle-btn' + (r==='dijkstra' ? ' active' : '');
+  send({ action: 'set_router', value: r });
+}
+
+function simReset() {
+  dLHist.length = 0; lossHist.length = 0;
+  const k = parseFloat(document.getElementById('kappa-slider').value);
+  send({ action: 'reset', kappa: k, router: currentRouter });
+  document.getElementById('fault-banner').style.display = 'none';
+}
+
+function togglePause() {
+  paused = !paused;
+  document.getElementById('btn-pause').textContent = paused ? '▶ Resume' : '⏸ Pause';
+  send({ action: paused ? 'pause' : 'resume' });
+}
+
+function setSpeed(v) {
+  document.getElementById('sp1').className = 'btn-' + (v===1 ? 'green' : 'ghost');
+  document.getElementById('sp5').className = 'btn-' + (v===5 ? 'green' : 'ghost');
+  send({ action: 'set_speed', value: v });
+}
+
+function injectFault() {
+  send({ action: 'inject_fault' });
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+buildBars();
+connect();
+</script>
+</body>
+</html>
